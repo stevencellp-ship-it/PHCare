@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WellAge 健康紀錄</title>
+<meta name="claude:search" content="個人健康生活紀錄工具，手機與電腦都能用。可拍照或上傳智慧手錶截圖由 AI 辨識數字自動填入，或手動輸入睡眠、心率、壓力、情緒與生活習慣，自動算出八維度分數，產生每日與每週健康評估報告與雷達圖。紀錄存在自己的瀏覽器，可一鍵複製去識別化摘要給 AI 教練分析。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=DM+Sans:wght@400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3F5F8,#0E1525);--card:light-dark(#FFFFFF,#172036);--line:light-dark(#DDE3EC,#24304A);--ink:light-dark(#122033,#F4F7FB);--mute:light-dark(#5A6579,#A9B4C8);--teal:light-dark(#0F8C70,#3DD9B3);--amber:light-dark(#A35F00,#FFB547);--purple:light-dark(#5B4BD6,#8B7CFF);--coral:light-dark(#C2412D,#FF8A7A);--soft:light-dark(#E6F4EF,#123A31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif;overflow-x:clip}
+.num{font-family:'DM Sans','Noto Sans TC',sans-serif;font-weight:800}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(16px,4vw)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+h1,h2,h3{margin:0;line-height:1.15}
+h2{font-size:clamp(24px,3.4vw,32px);font-weight:900}
+h3{font-size:18px;font-weight:700}
+.mute{color:var(--mute)}
+button,.btn{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:var(--teal);border-color:var(--teal);color:light-dark(#fff,#06261F);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--purple);outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:light-dark(#F8FAFC,#0F182B);color:var(--ink)}
+section{padding-block:28px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-block:10px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:900;font-size:20px}
+.dot{width:14px;height:14px;border-radius:7px;background:var(--teal)}
+nav{display:flex;gap:6px;overflow-x:auto}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);font-size:15px}
+nav a:hover{border-color:var(--teal)}
+nav a[aria-current=page]{background:var(--teal);border-color:var(--teal);color:light-dark(#fff,#06261F);font-weight:700}
+.view[hidden]{display:none}
+</style>
+<header><div class="wrap">
+<div class="brand"><span class="dot"></span>WellAge 健康紀錄</div>
+<nav class="scroll"><a href="#log">每日輸入</a><a href="#day">日報</a><a href="#week">週報</a><a href="#ai">給 AI 教練</a><a href="#data">資料與隱私</a></nav>
+</div></header>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:stretch}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:clamp(56px,9vw,88px);line-height:1}
+.demo{display:none;background:light-dark(#FFF4E0,#33270F);color:var(--amber);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:15px}
+.demo.on{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#radar{width:100%;height:340px;display:block}
+.datebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.datebar input{width:auto;flex:1;max-width:220px}
+</style>
+<div class="wrap" id="bar" style="padding-top:18px">
+<div class="demo" id="demoNote"><span>示範資料：睡眠、心率、壓力、情緒為 12/4–12/13 手錶實際紀錄；步數、咖啡、蔬果、手機、社交、心情與精神為示範填寫。存入新紀錄後會一併保留，不需要可按右邊清除。</span><button id="clearDemo">清除示範資料</button></div>
+<div class="datebar" style="margin-bottom:4px"><button id="prev" aria-label="前一天">‹</button><input type="date" id="pick"><button id="next" aria-label="後一天">›</button><button id="today">今天</button><span class="mute" id="viewHint" style="font-size:14px"></span></div>
+</div>
+<section class="wrap view" id="top" data-v="log day">
+<div class="hero">
+<div class="card" style="display:flex;flex-direction:column;gap:14px">
+<p class="mute" style="margin:0" id="dayLabel"></p>
+<div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap"><span class="num big" id="total">–</span><span class="mute" style="padding-bottom:10px">／10　今日健康總分</span></div>
+<p style="margin:0;font-size:18px;font-weight:700" id="grade"></p>
+<p class="mute" style="margin:0" id="complete"></p>
+<div id="kpis" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+</div>
+<div class="card"><svg id="radar" aria-label="今日八維度雷達圖"></svg></div>
+</div>
+</section>
+
+<style>
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+fieldset{border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin:0;background:var(--card)}
+legend{font-weight:700;padding:0 6px;display:flex;gap:8px;align-items:center}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.chk{flex-direction:row;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
+.chk input{width:22px;min-height:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:40px;border-radius:999px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--soft);border-color:var(--teal);color:var(--teal);font-weight:700}
+.tag{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--soft);color:var(--teal)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+</style>
+<section class="wrap view" id="log" data-v="log">
+<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+<div><h2>每日輸入</h2><p class="mute" style="margin:4px 0 0">照手錶畫面填數字即可，約 1 分鐘；空白的欄位不計分。</p></div>
+<button id="copyPrev">沿用前一天的生活欄位</button>
+</div>
+<style>
+.snap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;margin-bottom:16px;background:var(--soft);border:1px solid var(--teal);border-radius:20px;padding:18px}
+@media(max-width:820px){.snap{grid-template-columns:minmax(0,1fr)}}
+.thumbs{display:flex;gap:8px;overflow-x:auto;min-height:96px;align-items:center}
+.thumbs img{height:96px;width:auto;border-radius:10px;border:1px solid var(--line);flex:none}
+.pickbtn{display:inline-flex;align-items:center;justify-content:center;flex-direction:row;color:var(--ink);font-size:16px}
+input.ai,select.ai{border-color:var(--teal);box-shadow:0 0 0 2px var(--soft);background:light-dark(#F0FBF7,#10261F)}
+.warn{color:var(--amber)}
+</style>
+<div class="snap" id="snapBox">
+<div style="display:flex;flex-direction:column;gap:10px">
+<h3>拍照或上傳截圖，AI 幫你填</h3>
+<p class="mute" style="margin:0;font-size:15px">一次可選多張：睡眠頁、睡眠詳情、情緒、壓力、心率。AI 讀出數字後會填進下方欄位並標成綠框，請核對後再按「儲存這一天」。</p>
+<div class="actions" style="margin:0">
+<label class="btn pickbtn">拍照<input type="file" id="cam" accept="image/*" capture="environment" style="display:none"></label>
+<label class="btn pickbtn">選擇截圖<input type="file" id="pics" accept="image/*" multiple style="display:none"></label>
+<button class="pri" id="readAi" disabled>AI 辨識並填入</button>
+</div>
+<p class="mute" style="margin:0;font-size:13px">照片只在你按下「AI 辨識」時傳給 Claude 讀取數字，不會存進這個頁面。上傳前請確認畫面沒有姓名、帳號等個資。</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div class="thumbs" id="thumbs"><span class="mute" style="font-size:14px">尚未選擇照片</span></div>
+<p style="margin:0" id="aiState" role="status"></p>
+</div>
+</div>
+<form id="fm" autocomplete="off">
+<fieldset><legend><span class="tag">1</span>睡眠（手錶睡眠頁）</legend><div class="f">
+<label>上床時間<input type="time" id="bed"></label>
+<label>入睡時間<input type="time" id="on"></label>
+<label>醒來時間<input type="time" id="wake"></label>
+<label>夜間睡眠（分鐘）<input type="number" inputmode="numeric" id="night" placeholder="例：405"></label>
+<label>零星小睡（分鐘）<input type="number" inputmode="numeric" id="nap"></label>
+<label class="chk"><input type="checkbox" id="napLate">小睡在 15:00 後</label>
+<label>深睡 N3（%）<input type="number" inputmode="numeric" id="deep"></label>
+<label>清醒次數<input type="number" inputmode="numeric" id="wakes"></label>
+<label>睡眠分數<input type="number" inputmode="numeric" id="score"></label>
+</div></fieldset>
+<fieldset><legend><span class="tag">2</span>運動與心臟</legend><div class="f">
+<label>步數<input type="number" inputmode="numeric" id="steps"></label>
+<label>運動分鐘<input type="number" inputmode="numeric" id="ex"></label>
+<label class="chk"><input type="checkbox" id="str">今天有肌力訓練</label>
+<label>安靜心率<input type="number" inputmode="numeric" id="rhr"></label>
+<label>夜間 HRV（毫秒）<input type="number" inputmode="numeric" id="hrv"></label>
+</div></fieldset>
+<fieldset><legend><span class="tag">3</span>飲食</legend><div class="f">
+<label>咖啡杯數<input type="number" inputmode="numeric" id="cups"></label>
+<label>最後一杯時間<input type="time" id="cof"></label>
+<label>蔬果份數<input type="number" inputmode="numeric" id="veg"></label>
+</div></fieldset>
+<fieldset><legend><span class="tag">4–5</span>壓力與情緒（手錶情緒頁）</legend><div class="f">
+<label>壓力平均<input type="number" inputmode="numeric" id="stress"></label>
+<label>愉悅（%）<input type="number" inputmode="numeric" id="ple"></label>
+<label>不愉悅（%）<input type="number" inputmode="numeric" id="unp"></label>
+<label>心情自評（1–10）<input type="number" inputmode="numeric" min="1" max="10" id="mood"></label>
+</div></fieldset>
+<fieldset><legend><span class="tag">6</span>數位生活</legend><div class="f">
+<label>螢幕時間（小時）<input type="number" inputmode="decimal" step="0.1" id="scr"></label>
+<label>睡前 1 小時用手機（分鐘）<input type="number" inputmode="numeric" id="bp"></label>
+</div></fieldset>
+<fieldset><legend><span class="tag">7–8</span>社交與自我感受</legend>
+<p class="mute" style="margin:0 0 8px;font-size:14px">今天的安排（可複選）</p>
+<div class="chips" id="soc"></div>
+<div class="f" style="margin-top:12px">
+<label>白天精神（1–10）<input type="number" inputmode="numeric" min="1" max="10" id="energy"></label>
+<label>備註<input type="text" id="note" placeholder="例：熬夜趕報告"></label>
+</div></fieldset>
+</form>
+<div class="actions"><button class="pri" id="save">儲存這一天</button><button id="del">刪除這一天</button><span class="mute" id="msg" role="status"></span></div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.dim{display:grid;grid-template-columns:6.5em minmax(0,1fr) 2.6em;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.dim .bar{height:12px;border-radius:6px;background:light-dark(#E6EBF2,#1E2A44);overflow:hidden}
+.dim .bar i{display:block;height:100%;border-radius:6px}
+.dim small{grid-column:2/4;color:var(--mute);font-size:14px;margin-top:-4px}
+.sum p{margin:0 0 10px}
+.sum b{color:var(--teal)}
+.act{background:var(--soft);border-radius:14px;padding:14px 16px;margin-top:6px}
+.ci{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ci p{margin:0}.ci .h{font-weight:700;margin-bottom:2px}
+.lv{align-self:start;text-align:center;font-size:13px;font-weight:700;border-radius:999px;padding:3px 0}
+.lv.good{background:var(--soft);color:var(--teal)}.lv.watch{background:light-dark(#EEECFD,#262352);color:var(--purple)}.lv.alert{background:light-dark(#FFF4E0,#33270F);color:var(--amber)}
+.aiout{white-space:pre-wrap;line-height:1.75;margin-top:14px;padding:16px 18px;border-radius:14px;background:light-dark(#F5F3FF,#1A1D3A);display:none}
+.aiout.on{display:block}
+</style>
+<section class="wrap view" id="day" data-v="day">
+<h2>每日健康評估報告</h2>
+<p class="mute" style="margin:4px 0 16px" id="dayTitle"></p>
+<div class="two">
+<div class="card" id="dims"></div>
+<div class="card sum" id="daySum"></div>
+</div>
+<div class="card coach" style="margin-top:20px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px"><h3>AI 教練專業評估</h3><button class="pri" id="dayAIbtn">請 AI 教練深度評估</button></div>
+<div id="dayCoach"></div>
+<div class="aiout" id="dayAI"></div>
+</div>
+</section>
+
+<section class="wrap view" id="week" data-v="week">
+<h2>每週健康評估報告</h2>
+<p class="mute" style="margin:4px 0 16px" id="weekTitle"></p>
+<div class="two">
+<div class="card"><svg id="wradar" aria-label="本週與上週八維度雷達圖" style="width:100%;height:320px;display:block"></svg><p class="mute" style="margin:6px 0 0;font-size:14px"><span style="color:var(--teal)">●</span> 本週平均　<span style="color:var(--purple)">●</span> 上週平均（虛線）</p></div>
+<div class="card" id="wdims"></div>
+</div>
+<div class="two" style="margin-top:20px">
+<div class="card"><h3 style="margin-bottom:10px">每晚夜間睡眠（紅線＝7 小時）</h3><div id="wsleep"></div></div>
+<div class="card sum" id="weekSum"></div>
+</div>
+<div class="card coach" style="margin-top:20px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px"><h3>AI 教練週評估與下週處方</h3><button class="pri" id="weekAIbtn">請 AI 教練深度評估</button></div>
+<div id="weekCoach"></div>
+<div class="aiout" id="weekAI"></div>
+</div>
+</section>
+
+<style>
+textarea{min-height:260px;font-size:14px;line-height:1.6}
+</style>
+<section class="wrap view" id="ai" data-v="ai">
+<h2>給 AI 教練</h2>
+<p class="mute" style="margin:4px 0 16px">不含姓名、生日等個資。按「複製」後貼到和 Claude 的對話，就能取得依陪跑規則的分析。</p>
+<div class="actions" style="margin:0 0 12px"><button class="pri" id="mkDay">產生今日摘要</button><button id="mkWeek">產生本週摘要</button><button id="copyAi">複製</button><span class="mute" id="aiMsg" role="status"></span></div>
+<textarea id="aiText" readonly aria-label="給 AI 教練的摘要"></textarea>
+</section>
+
+<style>
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tbl th{color:var(--mute);font-weight:500}
+.tbl button{min-height:36px;padding:0 12px;font-size:14px}
+</style>
+<section class="wrap view" id="data" data-v="data">
+<h2>資料與隱私</h2>
+<div class="two" style="margin-top:16px">
+<div class="card">
+<h3>資料只留在這台裝置</h3>
+<p class="mute">所有紀錄存在你這個瀏覽器裡，不會上傳到伺服器，其他人打開這個頁面看不到你的資料。換裝置或清除瀏覽器前，請先複製備份。只有你按「複製」並貼給 AI 時，摘要才會離開這台裝置。</p>
+<p class="mute" style="font-size:14px">評分是依你的資料換算的生活型態評估，不是醫學診斷。數值持續異常或身體不適，請就醫。</p>
+<div class="actions"><button id="exp">複製全部資料（備份）</button><button id="loadDemo">載入完整示範資料</button><button id="wipe">清除全部資料</button></div>
+<p class="mute" id="demoAsk" style="display:none">載入示範會取代目前所有紀錄，確定嗎？<button id="demoYes">確定載入</button> <button id="demoNo">取消</button></p>
+<p class="mute" id="wipeAsk" style="display:none">確定要清除？此動作無法復原。<button id="wipeYes">確定清除</button> <button id="wipeNo">取消</button></p>
+</div>
+<div class="card">
+<h3>匯入資料</h3>
+<p class="mute" style="font-size:14px">貼上之前複製的備份，或 AI 教練給你的 JSON，會合併進現有紀錄。</p>
+<textarea id="imp" style="min-height:120px" aria-label="貼上 JSON"></textarea>
+<div class="actions"><button class="pri" id="doImp">匯入</button><label class="btn" style="display:inline-flex;align-items:center;flex-direction:row">選擇檔案<input type="file" id="impFile" accept=".json,application/json" style="display:none"></label><span class="mute" id="impMsg" role="status"></span></div>
+</div>
+</div>
+<div class="card" style="margin-top:20px"><h3 style="margin-bottom:8px">已存的日子</h3><div class="scroll"><table class="tbl" id="list"></table></div></div>
+</section>
+<footer class="wrap" style="padding-block:24px;color:var(--mute);font-size:14px">WellAge 測試版｜八維度：睡眠、運動、飲食、壓力、情緒、數位生活、社交、自我感受</footer>
+
+<script>
+{
+const KEY='wellage.v1';
+const DIMS=['睡眠','運動','飲食','壓力','情緒','數位生活','社交','自我感受'];
+const SOC=['課程','志工','打工','家人朋友互動','運動或社團','沒有安排'];
+const FIELDS=['bed','on','wake','night','nap','deep','wakes','score','steps','ex','rhr','hrv','cups','cof','veg','stress','ple','unp','mood','scr','bp','energy','note'];
+const NUMS=new Set(['night','nap','deep','wakes','score','steps','ex','rhr','hrv','cups','veg','stress','ple','unp','mood','scr','bp','energy']);
+const WD='日一二三四五六';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const md=s=>{const d=parse(s);return `${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）`};
+const hm=m=>m==null?'–':`${Math.floor(m/60)}h${String(Math.round(m%60)).padStart(2,'0')}m`;
+const tmin=t=>{if(!t)return null;const [h,m]=t.split(':').map(Number);return h*60+m};
+const late=t=>{const v=tmin(t);return v==null?null:(v<12*60?v+1440:v)};
+const has=v=>v!==undefined&&v!==null&&v!=='';
+const clamp=v=>Math.max(1,Math.min(10,Math.round(v*10)/10));
+
+const DEMO_VER=3;
+function demoData(){
+  const rows={"2026-12-04":["23:34","07:05",435,0,17,2,81,71,26,47,8,30],"2026-12-05":["01:15","07:38",383,21,20,0,82,69,24,49,32,12],"2026-12-06":["00:03","07:40",457,24,14,0,86,61,31,48,14,9],
+    "2026-12-07":["23:25","06:08",389,0,12,2,76,63,27,47,10,17],"2026-12-08":["22:17","05:35",416,7,12,3,78,65,23,48,0,14],"2026-12-09":["23:20","06:08",407,0,14,1,80,66,26,49,13,20],
+    "2026-12-10":["23:24","06:03",387,0,17,2,78,62,27,48,13,7],"2026-12-11":["23:23","06:06",403,94,18,0,85,64,31,45,19,11],"2026-12-12":["23:37","06:15",393,119,17,1,82,63,41,47,17,17],
+    "2026-12-13":["01:07","07:29",382,44,21,0,82,60,29,46,40,7]};
+  const life={"2026-12-04":["23:20",2,"18:30",2,7600,25,0,5.5,45,["沒有安排"],4,5,0,""],"2026-12-05":["01:00",1,"16:00",3,9800,40,0,4.5,50,["家人朋友互動"],8,7,0,"和朋友聚餐"],
+    "2026-12-06":["23:45",2,"17:30",3,8200,30,0,5,40,["家人朋友互動"],7,7,0,""],"2026-12-07":["23:10",2,"19:00",2,8900,35,0,5,45,["課程"],6,6,0,""],
+    "2026-12-08":["22:05",2,"15:00",3,11200,55,0,4,30,["打工"],6,7,0,"打工一整天"],"2026-12-09":["23:05",1,"14:30",3,8400,30,1,4.5,35,["課程"],6,7,0,"做了 13 分鐘肌力"],
+    "2026-12-10":["23:10",2,"18:00",2,9100,40,0,5,40,["課程","志工"],7,8,0,""],"2026-12-11":["23:10",2,"17:00",2,5600,15,0,6.5,60,["沒有安排"],6,5,0,"空閒在家，下午補眠"],
+    "2026-12-12":["23:20",2,"16:30",2,6800,20,0,6,55,["沒有安排"],6,4,1,"午後長時間小睡"],"2026-12-13":["00:50",1,"15:00",3,9300,45,0,5,50,["家人朋友互動"],8,7,0,"家人聚會"]};
+  const out={};
+  Object.entries(rows).forEach(([d,r])=>{const [on,wake,night,nap,deep,wakes,score,rhr,hrv,stress,ple,unp]=r;const [bed,cups,cof,veg,steps,ex,str,scr,bp,soc,mood,energy,napLate,note]=life[d];
+    out[d]={bed,on,wake,night,nap,napLate:!!napLate,deep,wakes,score,rhr,hrv,stress,ple,unp,steps,ex,str:!!str,cups,cof,veg,scr,bp,soc,mood,energy};if(note)out[d].note=note});
+  return out;
+}
+let st={days:{},demo:false};
+try{const raw=localStorage.getItem(KEY);if(raw)st=JSON.parse(raw)}catch(e){}
+if(!st.days||!Object.keys(st.days).length||(st.demo&&st.demoVer!==DEMO_VER)){st={days:demoData(),demo:true,demoVer:DEMO_VER}}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){$('msg').textContent='這個瀏覽器無法保存資料，請記得複製備份。'}};
+let cur=ymd(new Date());
+
+function score(r){
+  if(!r)return DIMS.map(()=>null);
+  const out=[];
+  let night=r.night; if(!has(night)&&r.on&&r.wake){night=(tmin(r.wake)-tmin(r.on)+1440)%1440}
+  if(has(night)){let s=night>=420?10:night>=390?8:night>=360?6.5:night>=330?5:3.5;const why=[`夜間 ${hm(night)}`];
+    if(has(r.wakes)&&r.wakes>=2){s-=1;why.push(`清醒 ${r.wakes} 次`)}
+    if(has(r.nap)&&(r.nap>30||r.napLate)){s-=1;why.push(`小睡 ${r.nap} 分${r.napLate?'（15:00 後）':''}`)}
+    if(r.on&&late(r.on)>=1440){s-=0.5;why.push(`${r.on} 入睡`)}
+    out.push({s:clamp(s),why:why.join('、')})}else out.push(null);
+  if(has(r.steps)||has(r.ex)){let s;const why=[];
+    if(has(r.steps)){s=r.steps>=10000?9:r.steps>=8000?8:r.steps>=6000?6.5:r.steps>=4000?5:3.5;why.push(`${Number(r.steps).toLocaleString()} 步`)}
+    else{s=r.ex>=30?8:r.ex>=15?6:4;why.push(`運動 ${r.ex} 分`)}
+    if(r.str){s+=1;why.push('有肌力')}
+    out.push({s:clamp(s),why:why.join('、')})}else out.push(null);
+  if(has(r.cof)||has(r.veg)||has(r.cups)){let s=7;const why=[];
+    if(has(r.cof)){const v=tmin(r.cof);if(v<=840){s+=1;why.push(`咖啡 ${r.cof} 前結束`)}else if(v<=1020){s-=1;why.push(`咖啡 ${r.cof}（晚於 14:00）`)}else{s-=2;why.push(`咖啡 ${r.cof}（太晚）`)}}
+    if(has(r.cups)&&r.cups>=3){s-=1;why.push(`${r.cups} 杯`)}
+    if(has(r.veg)){if(r.veg>=5){s+=2}else if(r.veg>=3){s+=1}else if(r.veg<=1){s-=1}why.push(`蔬果 ${r.veg} 份`)}
+    out.push({s:clamp(s),why:why.join('、')})}else out.push(null);
+  if(has(r.stress)){const v=r.stress;out.push({s:v<40?10:v<50?9:v<60?8:v<70?6:v<80?4:3,why:`壓力 ${v}${v<60?'（正常）':'（偏高）'}`})}else out.push(null);
+  if(has(r.mood)||has(r.ple)||has(r.unp)){const parts=[];const why=[];
+    if(has(r.ple)||has(r.unp)){parts.push(7+((r.ple||0)-(r.unp||0))/10);why.push(`愉悅 ${r.ple??'–'}%、不愉悅 ${r.unp??'–'}%`)}
+    if(has(r.mood)){parts.push(Number(r.mood));why.push(`自評 ${r.mood}`)}
+    out.push({s:clamp(parts.reduce((a,b)=>a+b,0)/parts.length),why:why.join('、')})}else out.push(null);
+  if(has(r.scr)){const v=r.scr;let s=v<=2?10:v<=3?9:v<=4?7.5:v<=5?6:v<=6?5:3.5;const why=[`螢幕 ${v} 小時`];
+    if(has(r.bp)){if(r.bp>30){s-=1}else if(r.bp<=15){s+=0.5}why.push(`睡前 ${r.bp} 分`)}
+    out.push({s:clamp(s),why:why.join('、')})}else out.push(null);
+  if(r.soc&&r.soc.length){const n=r.soc.filter(x=>x!=='沒有安排').length;out.push({s:n===0?4:n===1?6.5:n===2?8:9.5,why:n?r.soc.join('、'):'今天沒有安排'})}else out.push(null);
+  if(has(r.energy)){out.push({s:clamp(Number(r.energy)),why:`白天精神 ${r.energy}`})}else out.push(null);
+  return out;
+}
+const avg=a=>{const v=a.filter(x=>x!=null);return v.length?v.reduce((p,q)=>p+q,0)/v.length:null};
+const totalOf=sc=>avg(sc.map(x=>x&&x.s));
+const grade=t=>t==null?'資料不足':t>=8?'整體很好':t>=6.5?'整體穩定':t>=5?'有幾項需要注意':'今天比較辛苦';
+const col=s=>s==null?'var(--line)':s>=8?'var(--teal)':s>=6?'var(--purple)':'var(--amber)';
+const ACT={睡眠:'今晚 22:30 開手機就寢模式，22:45 上床；明天小睡控制在 25 分鐘、15:00 前',運動:'晚餐後快走 20 分鐘，或做 3 組深蹲與靠牆伏地挺身',飲食:'明天最後一杯咖啡在 14:00 前，午晚餐各加一份蔬菜',壓力:'下午 3 點做 5 分鐘 4-7-8 呼吸，晚上降低刺激',情緒:'安排一件讓自己愉快的小事，並在晚上記下來',數位生活:'22:30 後把手機放在床以外的地方',社交:'空閒時約家人散步，或主動聯絡一位朋友',自我感受:'在空閒時段先排一件固定的事，避免長時間躺著補眠'};
+
+function radar(svg,series){
+  const draw=()=>{const W=svg.clientWidth||320,H=svg.clientHeight||320,cx=W/2,cy=H/2+4,R=Math.min(W,H)/2-56;
+    const P=(i,v)=>{const a=-Math.PI/2+2*Math.PI*i/8;return[cx+R*v/10*Math.cos(a),cy+R*v/10*Math.sin(a)]};
+    let g='';[2,4,6,8,10].forEach(l=>{g+=`<polygon points="${DIMS.map((_,i)=>P(i,l).join(',')).join(' ')}" fill="none" stroke="var(--line)"/>`});
+    DIMS.forEach((d,i)=>{const [x,y]=P(i,10);g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/>`});
+    series.forEach(s=>{if(!s.v.some(x=>x!=null))return;const pts=s.v.map((v,i)=>P(i,v??0).join(',')).join(' ');
+      g+=`<polygon points="${pts}" fill="${s.fill}" fill-opacity="${s.op}" stroke="${s.stroke}" stroke-width="3" ${s.dash?'stroke-dasharray="7 6"':''} stroke-linejoin="round"/>`;
+      if(!s.dash)s.v.forEach((v,i)=>{if(v==null)return;const [x,y]=P(i,v);g+=`<circle cx="${x}" cy="${y}" r="5" fill="${s.stroke}"/>`})});
+    const main=series[0].v;
+    DIMS.forEach((d,i)=>{const [x,y]=P(i,12.6);const anc=Math.abs(x-cx)<8?'middle':x>cx?'start':'end';const v=main[i];
+      g+=`<text x="${x}" y="${y-2}" text-anchor="${anc}" font-size="14" fill="var(--ink)" font-weight="700">${d}</text><text x="${x}" y="${y+16}" text-anchor="${anc}" font-size="14" fill="var(--mute)">${v==null?'未填':v.toFixed(1)}</text>`});
+    svg.innerHTML=g};
+  if(!svg._ro){svg._ro=new ResizeObserver(()=>svg._draw&&svg._draw());svg._ro.observe(svg)}
+  svg._draw=draw;draw();
+}
+
+function kpiChips(r){
+  if(!r)return'';const c=[];
+  if(has(r.night))c.push([r.night>=420,`夜間 ${hm(r.night)}`]);
+  if(r.on)c.push([late(r.on)<=1380,`入睡 ${r.on}`]);
+  if(has(r.nap))c.push([r.nap<=30&&!r.napLate,`小睡 ${r.nap} 分`]);
+  if(r.cof)c.push([tmin(r.cof)<=840,`咖啡 ${r.cof}`]);
+  if(has(r.wakes))c.push([r.wakes<=1,`清醒 ${r.wakes} 次`]);
+  return c.map(([ok,t])=>`<span class="tag" style="${ok?'':'background:light-dark(#FFF4E0,#33270F);color:var(--amber)'}">${ok?'達標':'未達'}・${esc(t)}</span>`).join('');
+}
+
+function renderDay(){
+  const r=st.days[cur];const sc=score(r);const t=totalOf(sc);const n=sc.filter(Boolean).length;
+  $('pick').value=cur;$('dayLabel').textContent=md(cur)+(r?'':'・尚未輸入');
+  $('total').textContent=t==null?'–':t.toFixed(1);$('grade').textContent=grade(t);
+  $('complete').textContent=`資料完整度 ${n}／8 個維度`;$('kpis').innerHTML=kpiChips(r);
+  radar($('radar'),[{v:sc.map(x=>x&&x.s),fill:'var(--teal)',op:.22,stroke:'var(--teal)'}]);
+  $('dayTitle').textContent=`${md(cur)}・總分 ${t==null?'–':t.toFixed(1)}／10・${grade(t)}`;
+  $('dims').innerHTML=DIMS.map((d,i)=>{const x=sc[i];return `<div class="dim"><b>${d}</b><div class="bar"><i style="width:${x?x.s*10:0}%;background:${col(x&&x.s)}"></i></div><span class="num" style="color:${col(x&&x.s)}">${x?x.s.toFixed(1):'–'}</span><small>${x?esc(x.why):'未填，不計分'}</small></div>`}).join('');
+  const have=DIMS.map((d,i)=>[d,sc[i]]).filter(p=>p[1]).sort((a,b)=>b[1].s-a[1].s);
+  if(!have.length){$('daySum').innerHTML='<h3>總結</h3><p class="mute">這一天還沒有資料。到「每日輸入」填幾個數字，報告就會出現。</p>';return}
+  const best=have.slice(0,2),worst=have.slice(-2).reverse().filter(p=>p[1].s<8);
+  const flags=[];if(r&&has(r.rhr)&&(r.rhr>100||r.rhr<45))flags.push(`安靜心率 ${r.rhr} 超出一般範圍，若持續或有不適請就醫`);
+  $('daySum').innerHTML=`<h3 style="margin-bottom:12px">總結</h3>
+  <p>表現最好：<b>${best.map(p=>`${p[0]} ${p[1].s.toFixed(1)}`).join('、')}</b></p>
+  ${worst.length?`<p>需要注意：<b style="color:var(--amber)">${worst.map(p=>`${p[0]} ${p[1].s.toFixed(1)}`).join('、')}</b>（${esc(worst[0][1].why)}）</p>`:'<p>八個維度都在 8 分以上，維持現在的節奏。</p>'}
+  ${r&&has(r.rhr)?`<p class="mute">心臟：安靜心率 ${esc(r.rhr)}${has(r.hrv)?`、夜間 HRV ${esc(r.hrv)} 毫秒`:''}（觀察指標）</p>`:''}
+  ${flags.map(f=>`<p style="color:var(--coral)">${esc(f)}</p>`).join('')}
+  <div class="act"><b>明天一個行動</b><br>${esc(ACT[(worst[0]||have[have.length-1])[0]])}</div>
+  <p class="mute" style="font-size:14px;margin-top:12px">${n<8?`還有 ${8-n} 個維度未填，分數只代表已填的部分。`:''}評分為生活型態評估，不是醫學診斷。</p>`;
+}
+
+function weekDays(end){return[...Array(7)].map((_,i)=>add(end,i-6))}
+function renderWeek(){
+  const days=weekDays(cur),prev=weekDays(add(cur,-7));
+  const per=ds=>DIMS.map((_,i)=>avg(ds.map(d=>{const s=score(st.days[d])[i];return s&&s.s})));
+  const w=per(days),p=per(prev);const tw=avg(w),tp=avg(p);
+  $('weekTitle').textContent=`${md(days[0])}–${md(days[6])}・本週總分 ${tw==null?'–':tw.toFixed(1)}／10${tp!=null&&tw!=null?`（上週 ${tp.toFixed(1)}）`:''}`;
+  radar($('wradar'),[{v:w,fill:'var(--teal)',op:.22,stroke:'var(--teal)'},{v:p,fill:'none',op:0,stroke:'var(--purple)',dash:true}]);
+  $('wdims').innerHTML=DIMS.map((d,i)=>{const v=w[i],q=p[i];const dl=v!=null&&q!=null?v-q:null;
+    return `<div class="dim"><b>${d}</b><div class="bar"><i style="width:${v?v*10:0}%;background:${col(v)}"></i></div><span class="num" style="color:${col(v)}">${v==null?'–':v.toFixed(1)}</span><small>${dl==null?(v==null?'本週未填':'上週無資料可比較'):`比上週 ${dl>=0?'+':''}${dl.toFixed(1)}`}</small></div>`}).join('');
+  const rs=days.map(d=>[d,st.days[d]]);
+  $('wsleep').innerHTML=rs.map(([d,r])=>{const n=r&&has(r.night)?r.night:null;const pct=n?Math.min(100,n/540*100):0;
+    return `<div style="display:grid;grid-template-columns:6.2em minmax(0,1fr) 4.6em;gap:10px;align-items:center;padding:5px 0"><span class="mute" style="font-size:14px">${md(d)}</span><div style="position:relative;height:18px;background:light-dark(#E6EBF2,#1E2A44);border-radius:9px"><i style="position:absolute;inset:0 auto 0 0;width:${pct}%;background:${n&&n>=420?'var(--teal)':'var(--purple)'};border-radius:9px"></i><i style="position:absolute;top:-4px;bottom:-4px;left:${420/540*100}%;width:3px;background:var(--coral)"></i></div><span class="num" style="font-size:15px">${n?hm(n):'–'}</span></div>`}).join('');
+  const nights=rs.map(x=>x[1]&&x[1].night).filter(has);const ok=nights.filter(n=>n>=420).length;
+  const beds=rs.map(x=>x[1]&&late(x[1].on)).filter(has);const naps=rs.map(x=>x[1]&&x[1].nap).filter(has);
+  const cofs=rs.map(x=>x[1]&&x[1].cof).filter(Boolean);
+  const order=DIMS.map((d,i)=>[d,w[i]]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);
+  const imp=DIMS.map((d,i)=>[d,w[i]!=null&&p[i]!=null?w[i]-p[i]:null]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);
+  if(!order.length){$('weekSum').innerHTML='<h3>週總結</h3><p class="mute">這一週還沒有資料。</p>';return}
+  const bedAvg=beds.length?avg(beds)%1440:null;
+  $('weekSum').innerHTML=`<h3 style="margin-bottom:12px">週總結</h3>
+  <p>7 小時達標：<b>${ok}／${nights.length} 晚</b>${nights.length?`，平均 ${hm(avg(nights))}`:''}</p>
+  ${bedAvg!=null?`<p>平均入睡 <b>${String(Math.floor(bedAvg/60)).padStart(2,'0')}:${String(Math.round(bedAvg%60)).padStart(2,'0')}</b>${naps.length?`；小睡平均 <b>${Math.round(avg(naps))} 分</b>`:''}${cofs.length?`；咖啡 14:00 前 <b>${cofs.filter(c=>tmin(c)<=840).length}／${cofs.length} 天</b>`:''}</p>`:''}
+  <p>本週最強：<b>${order.slice(0,2).map(x=>`${x[0]} ${x[1].toFixed(1)}`).join('、')}</b>；最弱：<b style="color:var(--amber)">${order.slice(-2).reverse().map(x=>`${x[0]} ${x[1].toFixed(1)}`).join('、')}</b></p>
+  ${imp.length?`<p>和上週比，進步最多：<b>${imp[0][0]} ${imp[0][1]>=0?'+':''}${imp[0][1].toFixed(1)}</b>；退步最多：<b style="color:var(--amber)">${imp[imp.length-1][0]} ${imp[imp.length-1][1].toFixed(1)}</b></p>`:''}
+  <div class="act"><b>下週重點</b><br>${esc(ACT[order[order.length-1][0]])}</div>`;
+}
+
+function renderList(){
+  const ks=Object.keys(st.days).sort().reverse();
+  $('list').innerHTML=`<tr><th>日期</th><th>總分</th><th>夜間睡眠</th><th>完整度</th><th></th></tr>`+ks.map(k=>{const sc=score(st.days[k]);const t=totalOf(sc);
+    return `<tr><td>${md(k)}</td><td class="num">${t==null?'–':t.toFixed(1)}</td><td>${hm(st.days[k].night)}</td><td>${sc.filter(Boolean).length}／8</td><td><button data-go="${k}">查看</button></td></tr>`}).join('');
+  $('demoNote').classList.toggle('on',!!st.demo);
+}
+function base(k,skip){const v=Object.entries(st.days).filter(([d,r])=>!(skip||[]).includes(d)&&has(r[k])).map(([d,r])=>Number(r[k]));return v.length>=3?avg(v):null}
+const fmtT=m=>`${String(Math.floor((m%1440)/60)).padStart(2,'0')}:${String(Math.round(m%60)).padStart(2,'0')}`;
+function coachDay(d){const r=st.days[d];if(!r)return[];const o=[];const A=(dim,lv,h,t)=>o.push({dim,lv,h,t});
+  if(has(r.night)){if(r.night<420){const gap=420-r.night;A('睡眠','alert',`夜間睡眠 ${hm(r.night)}，距離 7 小時差 ${gap} 分鐘`,`成人建議每晚 7–9 小時。${r.wake&&tmin(r.wake)<=420?`你 ${r.wake} 就醒，起床時間難再延後，`:''}最直接的做法是把上床時間提前 ${Math.min(60,Math.ceil(gap/15)*15)} 分鐘，並在上床前 15 分鐘關燈放鬆。`)}
+    else A('睡眠','good',`夜間睡眠 ${hm(r.night)}，達到 7 小時`,'維持同樣的上床與起床時間，規律比偶爾睡很久更重要。')}
+  if(has(r.wakes)&&r.wakes>=2)A('睡眠','alert',`夜間清醒 ${r.wakes} 次（參考 0–1 次）`,'過去資料顯示清醒次數和隔天情緒最相關。睡前 1 小時調暗燈光、避免大量飲水，房間保持涼爽安靜。');
+  if(has(r.nap)&&(r.nap>30||r.napLate))A('睡眠','alert',`零星小睡 ${r.nap} 分${r.napLate?'，且在 15:00 後':''}`,'長時間或太晚的小睡會降低晚上的睡意，讓入睡延後。白天想睡時，設 20–25 分鐘鬧鐘，15:00 前結束；起來後到戶外走 5 分鐘。');
+  if(has(r.deep)){if(r.deep>=18)A('睡眠','good',`深睡 ${r.deep}%，恢復品質好`,'深睡比例高的日子，你的愉悅占比也較高；可以記下前一天做了什麼（活動量、咖啡時間），找出可複製的條件。');else if(r.deep<12)A('睡眠','watch',`深睡 ${r.deep}%，偏低（參考 10–30%）`,'白天有足夠活動量、晚上避免酒精與太晚的咖啡，有助增加深睡。')}
+  if(has(r.steps)){if(r.steps<6000)A('運動','watch',`步數 ${Number(r.steps).toLocaleString()}，低於平常`,'飯後散步 15 分鐘就能補 1,500–2,000 步，也有助於晚上的睡意。');else A('運動','good',`步數 ${Number(r.steps).toLocaleString()}，活動量足夠`,r.str?'今天也做了肌力訓練，很好；WHO 建議每週至少 2 天。':'有氧量夠了，缺的是肌力：WHO 建議每週 2 天，可以從 10 分鐘深蹲、靠牆伏地挺身開始。')}
+  if(r.cof){const v=tmin(r.cof);if(v>840)A('飲食','alert',`最後一杯咖啡 ${r.cof}，晚於 14:00`,`咖啡因在體內大約 5 小時才代謝掉一半，${r.cof} 的咖啡到上床時仍有影響。改在 14:00 前喝完，下午想提神可改成散步或無咖啡因飲品。`);else A('飲食','good',`咖啡 ${r.cof} 前結束`,'這個時間點對入睡的影響小，繼續保持。')}
+  if(has(r.veg)&&r.veg<5)A('飲食','watch',`蔬果 ${r.veg} 份，未達每天 5 份`,'國健署建議「天天 5 蔬果」（蔬菜 3 份、水果 2 份）。午晚餐各多一份青菜最容易做到。');
+  if(has(r.stress)){if(r.stress>=60)A('壓力','alert',`壓力平均 ${r.stress}，偏高`,'今天安排 2 次、每次 5 分鐘的緩慢呼吸（吸 4 秒、停 7 秒、吐 8 秒），睡前避免處理工作訊息。');else A('壓力','good',`壓力平均 ${r.stress}，在正常範圍`,'手錶壓力是由心率變異推估，和主觀感受不一定相同；以你的自評為準。')}
+  if(has(r.unp)&&r.unp>=20)A('情緒','watch',`不愉悅 ${r.unp}%，偏高`,'對照當晚的清醒次數與深睡比例；也可以寫下今天讓你不舒服的一件事，連續幾天後看看有沒有共同原因。');
+  else if(has(r.ple)&&r.ple>=25)A('情緒','good',`愉悅 ${r.ple}%，比平常高`,'記下今天做了什麼、和誰在一起，這是可以刻意安排的「好日子配方」。');
+  if(has(r.scr)&&r.scr>4)A('數位生活','alert',`螢幕時間 ${r.scr} 小時${has(r.bp)?`、睡前 ${r.bp} 分`:''}`,'螢幕本身和睡前的刺激都會延後入睡。設定 22:30 自動就寢模式，手機放在床以外的地方充電。');
+  if(r.soc&&r.soc.includes('沒有安排'))A('社交','watch','今天沒有固定安排','你自己的觀察是「沒事做較萎靡」，資料也顯示空閒日容易長時間小睡。空閒日先排一件固定的事，例如上午散步或和家人吃飯。');
+  if(has(r.energy)&&r.energy<=5)A('自我感受','watch',`白天精神 ${r.energy} 分`,'對照昨晚睡眠與今天的安排：精神低的日子多半是睡不夠或沒有安排。明天上午先完成一件小事，幫自己啟動。');
+  const br=base('rhr',[d]),bh=base('hrv',[d]);
+  if(has(r.rhr)&&br!=null){const df=r.rhr-br;if(df>=5)A('恢復指標','alert',`安靜心率 ${r.rhr}，比你的平均高 ${df.toFixed(0)}`,'可能代表疲勞、睡眠不足、壓力或身體不適。今天降低運動強度、早點休息；若持續數天或有不適，請就醫。');else if(df<=-3)A('恢復指標','good',`安靜心率 ${r.rhr}，低於你的平均 ${(-df).toFixed(0)}`,'身體恢復良好的訊號。')}
+  if(has(r.hrv)&&bh!=null){const df=r.hrv-bh;if(df<=-5)A('恢復指標','watch',`夜間 HRV ${r.hrv}，低於你的平均 ${(-df).toFixed(0)}`,'HRV 下降常與疲勞、壓力或睡眠品質變差有關。今晚提早放鬆，明天觀察是否回升。');else if(df>=5)A('恢復指標','good',`夜間 HRV ${r.hrv}，高於你的平均 ${df.toFixed(0)}`,'夜間放鬆程度好。')}
+  if(has(r.rhr)&&(r.rhr>100||r.rhr<45))A('安全提醒','alert',`安靜心率 ${r.rhr} 超出一般範圍`,'若持續出現，或伴隨頭暈、胸悶、心悸，請就醫；手錶數值不能作為診斷。');
+  const rank={alert:0,watch:1,good:2};return o.sort((a,b)=>rank[a.lv]-rank[b.lv]);
+}
+const LV={good:'做得好',watch:'留意',alert:'優先改善'};
+function coachRows(list){return list.length?list.map(x=>`<div class="ci"><span class="lv ${x.lv}">${LV[x.lv]}</span><div><p class="h">${esc(x.dim)}｜${esc(x.h)}</p><p class="mute">${esc(x.t)}</p></div></div>`).join(''):'<p class="mute">這一天的資料還不夠做專業評估。</p>'}
+function coachWeek(){const days=weekDays(cur);const rs=days.map(d=>[d,st.days[d]]).filter(x=>x[1]);if(rs.length<3)return'<p class="mute">本週紀錄少於 3 天，累積更多資料後再評估。</p>';
+  const o=[];const A=(dim,lv,h,t)=>o.push({dim,lv,h,t});
+  const ons=rs.filter(x=>x[1].on).map(x=>[x[0],late(x[1].on)]);
+  if(ons.length>=3){const m=avg(ons.map(x=>x[1]));const sd=Math.sqrt(avg(ons.map(x=>(x[1]-m)**2)));
+    A('作息規律',sd<=30?'good':sd<=60?'watch':'alert',`入睡時間平均 ${fmtT(m)}，每天相差約 ±${Math.round(sd)} 分鐘`,sd<=30?'作息很規律，生理時鐘穩定，有利於入睡和深睡。':'入睡時間起伏大會讓生理時鐘難以固定。先把「最晚上床時間」固定下來，週末也不超過平日 1 小時。');
+    const isWE=d=>{const w=parse(d).getDay();return w===6||w===0};const we=ons.filter(x=>isWE(x[0])),wd=ons.filter(x=>!isWE(x[0]));
+    if(we.length&&wd.length){const df=avg(we.map(x=>x[1]))-avg(wd.map(x=>x[1]));if(df>=30)A('作息規律',df>=60?'alert':'watch',`週末比平日晚睡 ${Math.round(df)} 分鐘`,'這種「社交時差」會讓週一更難早起、更想補眠。週五、週六晚上設 23:30 的就寢提醒。')}}
+  const ns=rs.filter(x=>has(x[1].night));if(ns.length){const ok=ns.filter(x=>x[1].night>=420).length;A('睡眠',ok/ns.length>=0.8?'good':ok/ns.length>=0.5?'watch':'alert',`7 小時達標 ${ok}／${ns.length} 晚，平均 ${hm(avg(ns.map(x=>x[1].night)))}`,ok/ns.length>=0.8?'已達 KPI（80%），維持即可。':`KPI 是 80% 的夜晚達標。下週先把目標設成「再多 ${Math.max(1,Math.ceil(ns.length*0.8)-ok)} 晚達標」，從平日開始。`)}
+  const nps=rs.filter(x=>has(x[1].nap));if(nps.length){const tot=nps.reduce((a,x)=>a+x[1].nap,0);const big=nps.filter(x=>x[1].nap>30);if(big.length)A('睡眠','alert',`本週小睡共 ${tot} 分鐘，有 ${big.length} 天超過 30 分`,`長時間小睡集中在 ${big.map(x=>md(x[0])).join('、')}。這些天如果也是空閒日，下週先替它們排好一件固定的事。`)}
+  const wk=rs.filter(x=>has(x[1].wakes));if(wk.length){const hi=wk.filter(x=>x[1].wakes>=2).length;if(hi>=2)A('睡眠','watch',`清醒 ≥ 2 次的夜晚有 ${hi} 晚`,'夜間清醒是影響情緒最大的睡眠指標。確認臥室溫度、光線，以及睡前 2 小時是否大量喝水或滑手機。')}
+  const rh=rs.filter(x=>has(x[1].rhr));if(rh.length>=4){const a=avg(rh.slice(0,2).map(x=>x[1].rhr)),b=avg(rh.slice(-2).map(x=>x[1].rhr));const df=b-a;A('恢復指標',df<=-2?'good':df>=3?'alert':'watch',`安靜心率由 ${a.toFixed(0)} 到 ${b.toFixed(0)}（${df>=0?'+':''}${df.toFixed(0)}）`,df<=-2?'安靜心率下降，通常代表恢復與體能在進步。':df>=3?'安靜心率上升，留意疲勞、睡眠或壓力；若持續上升或有不適，請就醫。':'大致持平。')}
+  const st7=rs.filter(x=>x[1].str).length;A('運動',st7>=2?'good':'watch',`本週肌力訓練 ${st7} 天`,st7>=2?'達到 WHO 每週 2 天的建議。':'WHO 建議每週 2 天肌力訓練。下週選兩個有課的日子，晚餐後做 10 分鐘。');
+  const cf=rs.filter(x=>x[1].cof);if(cf.length){const late14=cf.filter(x=>tmin(x[1].cof)>840).length;if(late14)A('飲食',late14>=cf.length/2?'alert':'watch',`${late14}／${cf.length} 天咖啡晚於 14:00`,'下午的咖啡因會延後入睡。下週目標：最後一杯在 14:00 前。')}
+  const sc=rs.filter(x=>has(x[1].scr));if(sc.length){const m=avg(sc.map(x=>x[1].scr));if(m>4)A('數位生活','alert',`螢幕時間平均 ${m.toFixed(1)} 小時`,'下週先減 30 分鐘：設定社群 App 每日時限，22:30 後開就寢模式。')}
+  const en=rs.filter(x=>has(x[1].energy));if(en.length>=3){const idle=en.filter(x=>x[1].soc&&x[1].soc.includes('沒有安排')),busy=en.filter(x=>x[1].soc&&x[1].soc.length&&!x[1].soc.includes('沒有安排'));
+    if(idle.length&&busy.length){const a=avg(idle.map(x=>x[1].energy)),b=avg(busy.map(x=>x[1].energy));if(b-a>=1)A('自我感受','watch',`有安排的日子精神 ${b.toFixed(1)}，空閒日 ${a.toFixed(1)}`,'資料支持你「有事做精神好」的感覺。下週把空閒日的上午固定安排一件事。')}}
+  const rank={alert:0,watch:1,good:2};o.sort((a,b)=>rank[a.lv]-rank[b.lv]);
+  const rx=o.filter(x=>x.lv!=='good').slice(0,3);
+  return coachRows(o)+(rx.length?`<div class="act" style="margin-top:14px"><b>下週處方</b><br>${rx.map((x,i)=>`${i+1}. ${esc(x.dim)}：${esc(x.t.split('。').find(s=>/下週|設|先|改|固定|安排/.test(s))||x.t.split('。')[0])}`).join('<br>')}</div>`:'');
+}
+function renderCoach(){$('dayCoach').innerHTML=coachRows(coachDay(cur));$('weekCoach').innerHTML=coachWeek();
+  ['dayAI','weekAI'].forEach(id=>{$(id).classList.remove('on');$(id).textContent=''})}
+function renderAll(){renderDay();renderWeek();renderList();renderCoach()}
+
+function socChips(sel){$('soc').innerHTML=SOC.map(s=>`<button type="button" aria-pressed="${sel.includes(s)}" data-s="${s}">${s}</button>`).join('')}
+function fill(){document.querySelectorAll('.ai').forEach(x=>x.classList.remove('ai'));const r=st.days[cur]||{};FIELDS.forEach(f=>{$(f).value=has(r[f])?r[f]:''});$('napLate').checked=!!r.napLate;$('str').checked=!!r.str;socChips(r.soc||[]);$('msg').textContent=''}
+function readForm(){const r={};FIELDS.forEach(f=>{const v=$(f).value.trim();if(v==='')return;r[f]=NUMS.has(f)?Number(v):v});
+  if(!has(r.night)&&r.on&&r.wake)r.night=(tmin(r.wake)-tmin(r.on)+1440)%1440;
+  r.napLate=$('napLate').checked;r.str=$('str').checked;r.soc=[...document.querySelectorAll('#soc button[aria-pressed=true]')].map(b=>b.dataset.s);
+  return r}
+function go(d){cur=d;fill();renderAll()}
+
+$('soc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const on=b.getAttribute('aria-pressed')!=='true';
+  if(b.dataset.s==='沒有安排'&&on)document.querySelectorAll('#soc button').forEach(x=>x.setAttribute('aria-pressed','false'));
+  else if(on)document.querySelector('#soc button[data-s="沒有安排"]').setAttribute('aria-pressed','false');
+  b.setAttribute('aria-pressed',String(on))});
+const RANGE={night:[0,900,'夜間睡眠（分鐘）'],nap:[0,300,'零星小睡'],deep:[0,60,'深睡 %'],wakes:[0,20,'清醒次數'],score:[0,100,'睡眠分數'],steps:[0,60000,'步數'],ex:[0,600,'運動分鐘'],rhr:[30,130,'安靜心率'],hrv:[3,200,'夜間 HRV'],cups:[0,10,'咖啡杯數'],veg:[0,15,'蔬果份數'],stress:[1,100,'壓力'],ple:[0,100,'愉悅 %'],unp:[0,100,'不愉悅 %'],mood:[1,10,'心情自評'],scr:[0,24,'螢幕時間'],bp:[0,60,'睡前手機'],energy:[1,10,'白天精神']};
+let warned='';
+$('save').addEventListener('click',()=>{const r=readForm();if(Object.keys(r).filter(k=>!['napLate','str','soc'].includes(k)).length===0&&!r.soc.length){$('msg').textContent='請至少填一個欄位。';return}
+  const bad=Object.entries(RANGE).filter(([k,[lo,hi]])=>has(r[k])&&(r[k]<lo||r[k]>hi)).map(([k,v])=>`${v[2]} ${r[k]}`);
+  if(has(r.ple)&&has(r.unp)&&r.ple+r.unp>100)bad.push('愉悅＋不愉悅超過 100%');
+  const sig=bad.join('|');if(bad.length&&warned!==sig){warned=sig;$('msg').innerHTML=`<span class="warn">請再確認：${esc(bad.join('、'))}。確定無誤再按一次儲存。</span>`;return}
+  warned='';document.querySelectorAll('.ai').forEach(x=>x.classList.remove('ai'));
+  if(st.demo){st.demo=false}
+  st.days[cur]={...r,savedAt:new Date().toISOString()};store();renderAll();$('msg').textContent=`已儲存 ${md(cur)}。`});
+$('del').addEventListener('click',()=>{if(!st.days[cur]){$('msg').textContent='這一天沒有紀錄。';return}delete st.days[cur];store();fill();renderAll();$('msg').textContent='已刪除。'});
+$('copyPrev').addEventListener('click',()=>{const r=st.days[add(cur,-1)];if(!r){$('msg').textContent='前一天沒有紀錄。';return}
+  ['bed','cups','cof','veg','scr','bp'].forEach(f=>{if(has(r[f])&&$(f).value==='')$(f).value=r[f]});socChips(r.soc||[]);$('msg').textContent='已帶入前一天的上床、咖啡、蔬果、手機與安排，請再確認。'});
+$('pick').addEventListener('change',e=>{if(e.target.value)go(e.target.value)});
+$('prev').addEventListener('click',()=>go(add(cur,-1)));$('next').addEventListener('click',()=>go(add(cur,1)));$('today').addEventListener('click',()=>go(ymd(new Date())));
+$('clearDemo').addEventListener('click',()=>{st={days:{},demo:false};store();fill();renderAll()});
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-go]');if(b){go(b.dataset.go);location.hash='day'}});
+
+function line(d){const r=st.days[d];if(!r)return `${md(d)}：無紀錄`;const sc=score(r);const t=totalOf(sc);
+  const v=(x,u='')=>has(x)?x+u:'–';
+  return [`【${md(d)}】`,
+  `睡眠：上床 ${v(r.bed)}｜入睡 ${v(r.on)}｜醒來 ${v(r.wake)}｜夜間 ${hm(r.night)}｜小睡 ${v(r.nap,' 分')}${r.napLate?'（15:00 後）':''}｜深睡 ${v(r.deep,'%')}｜清醒 ${v(r.wakes,' 次')}｜睡眠分數 ${v(r.score)}`,
+  `心臟：安靜心率 ${v(r.rhr)}｜夜間 HRV ${v(r.hrv,' 毫秒')}`,
+  `運動：步數 ${v(r.steps)}｜運動 ${v(r.ex,' 分')}｜肌力 ${r.str?'有':'無'}`,
+  `飲食：咖啡 ${v(r.cups,' 杯')}，最後 ${v(r.cof)}｜蔬果 ${v(r.veg,' 份')}`,
+  `壓力 ${v(r.stress)}｜情緒：愉悅 ${v(r.ple,'%')}、不愉悅 ${v(r.unp,'%')}｜心情自評 ${v(r.mood)}`,
+  `數位：螢幕 ${v(r.scr,' 小時')}｜睡前手機 ${v(r.bp,' 分')}`,
+  `社交：${r.soc&&r.soc.length?r.soc.join('、'):'–'}｜白天精神 ${v(r.energy)}${r.note?`｜備註：${r.note}`:''}`,
+  `8 維度：${DIMS.map((x,i)=>`${x} ${sc[i]?sc[i].s.toFixed(1):'–'}`).join('｜')}｜總分 ${t==null?'–':t.toFixed(1)}`].join('\n')}
+$('mkDay').addEventListener('click',()=>{$('aiText').value=`WellAge 每日紀錄（去識別化，不含姓名與生日）\n${line(cur)}\n\n請依「14 天 AI 健康教練陪跑規則」回覆：今日儀表、觀察與推測（分開）、明天 1 個可執行行動、KPI 累積進度；不做診斷。`;$('aiMsg').textContent=''});
+$('mkWeek').addEventListener('click',()=>{const ds=weekDays(cur);$('aiText').value=`WellAge 每週紀錄（去識別化，不含姓名與生日）\n期間 ${md(ds[0])}–${md(ds[6])}\n\n${ds.map(line).join('\n\n')}\n\n請依 8 個維度做本週評估：各維度趨勢、和上週比較、最強與最弱維度、7 小時達標晚數、下週 1–2 個重點；觀察與推測分開，不做診斷。`;$('aiMsg').textContent=''});
+$('copyAi').addEventListener('click',async()=>{if(!$('aiText').value){$('aiMsg').textContent='請先產生摘要。';return}
+  try{await navigator.clipboard.writeText($('aiText').value);$('aiMsg').textContent='已複製，貼到和 Claude 的對話即可。'}catch(e){$('aiText').select();$('aiMsg').textContent='無法自動複製，已選取文字，請手動複製。'}});
+$('exp').addEventListener('click',async()=>{const t=JSON.stringify({days:st.days});try{await navigator.clipboard.writeText(t);$('impMsg').textContent='已複製全部資料，請貼到安全的地方保存。'}catch(e){$('imp').value=t;$('imp').select();$('impMsg').textContent='已放進右側文字框並選取，請手動複製。'}});
+$('wipe').addEventListener('click',()=>{$('wipeAsk').style.display='block'});
+$('loadDemo').addEventListener('click',()=>{$('demoAsk').style.display='block'});$('demoNo').addEventListener('click',()=>{$('demoAsk').style.display='none'});
+$('demoYes').addEventListener('click',()=>{st={days:demoData(),demo:true,demoVer:DEMO_VER};store();$('demoAsk').style.display='none';go('2026-12-13')});$('wipeNo').addEventListener('click',()=>{$('wipeAsk').style.display='none'});
+$('wipeYes').addEventListener('click',()=>{st={days:{},demo:false};store();$('wipeAsk').style.display='none';fill();renderAll()});
+function doImport(text){try{const o=JSON.parse(text);const d=o.days||o;let n=0;
+  if(st.demo)st.demo=false;
+  Object.entries(d).forEach(([k,v])=>{if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&typeof v==='object'){st.days[k]={...(st.days[k]||{}),...v};n++}});
+  store();fill();renderAll();$('impMsg').textContent=`已匯入 ${n} 天。`}catch(e){$('impMsg').textContent='格式不正確，請貼上完整的 JSON。'}}
+$('doImp').addEventListener('click',()=>doImport($('imp').value));
+$('impFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(doImport)});
+
+let shots=[],sampler=null,maxImg=6;
+function showThumbs(){$('thumbs').innerHTML=shots.length?shots.map((f,i)=>`<img alt="截圖 ${i+1}" src="${URL.createObjectURL(f)}">`).join('')+`<button type="button" id="clrShots">清除</button>`:'<span class="mute" style="font-size:14px">尚未選擇照片</span>';
+  $('readAi').disabled=!shots.length||!sampler;const c=$('clrShots');if(c)c.addEventListener('click',()=>{shots=[];showThumbs();$('aiState').textContent=''})}
+function addShots(e){const fs=[...e.target.files].filter(f=>f.type.startsWith('image/'));shots=[...shots,...fs].slice(0,maxImg);e.target.value='';showThumbs();
+  if(fs.length&&!sampler)$('aiState').innerHTML='<span class="warn">這個檢視無法使用 AI 辨識，請手動輸入。</span>'}
+$('cam').addEventListener('change',addShots);$('pics').addEventListener('change',addShots);
+async function shrink(f){try{const b=await createImageBitmap(f);const s=Math.min(1,1000/b.width);const c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);
+  c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(x=>r(x||f),'image/jpeg',0.85))}catch(e){return f}}
+const PROMPT=`你是健康數據擷取助手。附圖是智慧手錶健康 App 的截圖，可能包含：睡眠（日）、睡眠詳情、情緒、壓力、心率、HRV、運動頁。
+只讀取畫面上清楚顯示的數字，看不清楚或沒有出現就填 null，絕不推測。只輸出一個 JSON 物件，不要其他文字：
+{"date":"畫面上的日期，格式 2026-MM-DD；沒有就 null","on":"入睡時間 HH:MM","wake":"醒來時間 HH:MM","night":夜間睡眠總分鐘數（例：6 小時 23 分鐘 = 383）,"nap":零星小睡分鐘數,"deep":深度睡眠 N3 比例 %,"wakes":清醒次數,"score":睡眠分數,"rhr":安靜心率,"hrv":睡眠詳情頁的「平均心率變異性 (HRV)」毫秒（不要用心臟頁的 HRV 範圍或最新值）,"steps":步數,"ex":當日運動分鐘,"stress":壓力平均值,"ple":愉悅 %,"unp":不愉悅 %,"unread":"看不清楚或互相矛盾的項目，沒有就空字串"}
+數字欄位只填數字。睡眠頁的日期就是醒來那天。`;
+const AIKEYS=['on','wake','night','nap','deep','wakes','score','rhr','hrv','steps','ex','stress','ple','unp'];
+$('readAi').addEventListener('click',async()=>{if(!sampler||!shots.length)return;$('readAi').disabled=true;$('aiState').textContent=`正在讀取 ${shots.length} 張截圖…`;
+  try{const imgs=await Promise.all(shots.map(shrink));
+    let v=await sampler.json(PROMPT,{images:imgs,modelTier:'default'});if(typeof v==='string'){try{v=JSON.parse(v)}catch(e){v=null}}
+    if(!v||typeof v!=='object')throw{message:'讀不到資料'};
+    if(typeof v.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.date)&&v.date!==cur){go(v.date)}
+    const got=[];AIKEYS.forEach(k=>{const x=v[k];if(x===null||x===undefined||x==='')return;
+      if(['on','wake'].includes(k)){if(!/^\d{1,2}:\d{2}$/.test(String(x)))return;$(k).value=String(x).padStart(5,'0')}else{const n=Number(x);if(!isFinite(n))return;$(k).value=n}
+      $(k).classList.add('ai');got.push(k)});
+    const names={on:'入睡',wake:'醒來',night:'夜間睡眠',nap:'小睡',deep:'深睡',wakes:'清醒',score:'睡眠分數',rhr:'安靜心率',hrv:'HRV',steps:'步數',ex:'運動',stress:'壓力',ple:'愉悅',unp:'不愉悅'};
+    $('aiState').innerHTML=got.length?`已填入 ${md(cur)} 的 ${got.length} 個欄位（綠框）：${esc(got.map(k=>names[k]).join('、'))}。請核對後按「儲存這一天」。${v.unread?`<br><span class="warn">AI 不確定：${esc(v.unread)}</span>`:''}`:'<span class="warn">沒有讀到可用的數字，請換一張更清楚的截圖，或手動輸入。</span>';
+    shots=[];showThumbs();document.getElementById('fm').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){$('aiState').innerHTML=`<span class="warn">${e&&e.code==='rate_limited'?'使用太頻繁，請稍後再試。':e&&e.code==='not_granted'?'尚未允許 AI 辨識，請手動輸入。':'辨識失敗，請再試一次或手動輸入。'}</span>`;$('readAi').disabled=!shots.length}
+});
+document.getElementById('fm').addEventListener('input',e=>e.target.classList.remove('ai'));
+(async()=>{try{const s=await window.claude?.use?.('sample');if(!s)return;let ok=true;try{const l=await s.limits();ok=!!(l&&l.images);if(typeof l?.images==='number')maxImg=Math.min(maxImg,l.images)}catch(e){}
+  if(ok){sampler=s;showThumbs()}}catch(e){}})();
+
+const COACH=`你是一位專業的健康生活教練，熟悉睡眠醫學、運動與行為改變。以下是使用者（已去識別化）的穿戴裝置與生活紀錄，包含 8 個維度：睡眠、運動、飲食、壓力、情緒、數位生活、社交、自我感受，分數 1–10 由規則換算。
+背景：使用者平日約 06:00 起床；目標是每晚夜間睡眠 ≥ 7 小時、23:00 前入睡、小睡 ≤ 30 分且 15:00 前、咖啡 14:00 前；過去資料顯示深睡比例與清醒次數和隔天情緒最相關，空閒日容易長時間小睡。
+請用繁體中文、條理清楚地寫：
+一、整體評估（2–3 句）
+二、8 維度逐項評析（每項 1 句，先講數據再講意義）
+三、觀察與推測（分開列：資料直接看到的／你的推測）
+四、處方：3 個具體、有時間點、做得到的行動
+五、需要留意的警訊（沒有就寫「目前沒有」）
+規則：不做疾病診斷、不建議藥物或補充品；數值持續異常或身體不適時建議就醫。不要使用 Markdown 符號（# 或 *）。`;
+let textS=null;
+async function deep(kind){const out=$(kind+'AI'),btn=$(kind+'AIbtn');if(!textS){out.classList.add('on');out.textContent='這個檢視無法使用 AI 深度評估。';return}
+  const data=kind==='day'?line(cur):weekDays(cur).map(line).join('\n\n');
+  if(!st.days[cur]&&kind==='day'){out.classList.add('on');out.textContent='這一天還沒有資料。';return}
+  btn.disabled=true;out.classList.add('on');out.textContent='AI 教練評估中…';
+  try{const r=await textS(`${COACH}\n\n${kind==='day'?'【每日評估】':'【每週評估，請另外比較各天的差異與趨勢，處方改為「下週處方」】'}\n${data}`,{modelTier:'default',onText:({text})=>{out.textContent=text}});out.textContent=r.text}
+  catch(e){out.textContent=e&&e.code==='rate_limited'?'使用太頻繁，請稍後再試。':e&&e.code==='not_granted'?'尚未允許 AI 評估。':'評估失敗，請再試一次。'}
+  btn.disabled=false}
+$('dayAIbtn').addEventListener('click',()=>deep('day'));$('weekAIbtn').addEventListener('click',()=>deep('week'));
+(async()=>{try{const s=await window.claude?.use?.('sample');if(!s){['dayAIbtn','weekAIbtn'].forEach(id=>$(id).style.display='none');return}textS=s}catch(e){}})();
+
+const VIEWS=['log','day','week','ai','data'];
+const HINT={log:'選擇要輸入的日期',day:'選擇要看日報的日期',week:'週報涵蓋所選日期往前 7 天',ai:'摘要以所選日期為準',data:''};
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'log';
+  document.querySelectorAll('.view').forEach(sec=>{sec.hidden=!sec.dataset.v.split(' ').includes(v)});
+  document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)&&a.setAttribute('aria-current','page'));
+  $('bar').querySelector('.datebar').style.display=v==='data'?'none':'flex';$('viewHint').textContent=HINT[v];
+  window.scrollTo(0,0);['radar','wradar'].forEach(id=>{const g=$(id);g._draw&&g._draw()})}
+window.addEventListener('hashchange',route);route();
+const ks=Object.keys(st.days).sort();if(!st.days[cur]&&ks.length)cur=ks[ks.length-1];
+go(cur);
+}
+</script>
+</body>
+</html>
